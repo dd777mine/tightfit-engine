@@ -32,8 +32,13 @@ def ask(msgs, stream=True, **kw):
         d, fin, last = j["choices"][0]["delta"], j["choices"][0]["finish_reason"], j
         for k in ("content", "reasoning_content"):
             m[k] += d.get(k) or ""
+        # A call arrives in pieces: the first one of an index names it, the next ones continue the arguments
         for c in d.get("tool_calls", []):
-            m.setdefault("tool_calls", []).append({k: c[k] for k in ("id", "type", "function")})
+            calls = m.setdefault("tool_calls", [])
+            if c["index"] == len(calls):
+                calls.append({k: c[k] for k in ("id", "type", "function")})
+            else:
+                calls[c["index"]]["function"]["arguments"] += c["function"]["arguments"]
     return m, fin, last
 
 def cached(j):
