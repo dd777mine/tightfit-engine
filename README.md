@@ -82,7 +82,7 @@ Reply generation, greedy, 256 tokens. The draft model helps more the more predic
 
 The engine trades precision for speed (packed activations, a compressed KV cache). Against llama.cpp on two reference texts, the greedy next token matched in 191 of 200 and 187 of 196 positions. Long-context quality has not been checked against a reference.
 
-`run/serve.sh` also stores KV keys in 4 bits instead of 8 (`TIGHTFIT_K=4`); set `TIGHTFIT_K=8` to keep 8 bits at the cost of memory.
+The KV cache of the full-attention layers is rotated with a Hadamard transform (256) and then quantized. With `run/serve.sh`, keys take **4 bits** and values **3 bits** per number. `TIGHTFIT_K=8` keeps keys in 8 bits and `TIGHTFIT_V=4` gives values 4 bits, both at the cost of memory.
 
 ## Settings
 
