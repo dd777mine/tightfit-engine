@@ -2,6 +2,7 @@
 name = "tightfit-hip"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 build = "build.rs"
 description = "Vega 8 (gfx90c): memory, weight loading, HIP kernel calls"
 

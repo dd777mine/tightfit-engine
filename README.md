@@ -1,5 +1,7 @@
 # tightfit-engine
 
+![tightfit-engine runs Qwen4-35B-A3B on a Vega 8 integrated GPU](assets/banner.svg)
+
 An inference engine for **Qwen4-35B-A3B** on an integrated **Vega 8** GPU (gfx90c), written in Rust with hand-written HIP kernels.
 
 This is my personal solution for my own machine. It is published as is: one model, one GPU architecture, Linux only, no support promised.
@@ -53,7 +55,7 @@ curl http://127.0.0.1:8090/v1/chat/completions \
   -d '{"model":"qwen4-35b-a3b","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
-To listen on your local network too: `HOST=<your-LAN-address> run/serve.sh`.
+To listen on your local network too: `TIGHTFIT_HOST=<your-LAN-address> run/serve.sh`.
 
 ## Speed
 
@@ -92,7 +94,7 @@ All settings are `TIGHTFIT_*` environment variables or lines in `tightfit.conf` 
 
 ## Security
 
-- The server listens on `127.0.0.1`. A second, local network address is added only if you set `HOST`, and only with API keys.
+- The server listens on `127.0.0.1`. A second, local network address is added only if you set `TIGHTFIT_HOST`, and only with API keys.
 - There is **no TLS**: keys and passwords travel in plain text. Do not expose the server to the internet; use a VPN or a reverse proxy with HTTPS.
 - Downloading images by `http(s)` URL is off by default (`TIGHTFIT_IMAGE_URL`), so a client cannot make the server reach into your network.
 - The container runs with `SYS_ADMIN` and without a seccomp profile: the engine reads physical page addresses to place the weights in the faster memory.

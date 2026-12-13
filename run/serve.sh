@@ -1,7 +1,7 @@
 #!/bin/bash
 # Start the server. usage: run/serve.sh [--check] [port]
 #   --check   only check the machine and the files, do not start
-# Environment: HOST=<LAN address> to listen there besides 127.0.0.1; MODEL=<directory>; any TIGHTFIT_* key.
+# Environment: TIGHTFIT_HOST=<LAN address> to listen there besides 127.0.0.1; MODEL=<directory>; any TIGHTFIT_* key.
 R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R" || exit 1
 CHECK=; [ "$1" = --check ] && { CHECK=1; shift; }
 PORT=${1:-8090}; MODEL=${MODEL:-models/qwen4-gsq}; bad=0
@@ -35,7 +35,6 @@ def() {
 }
 def TIGHTFIT_KEYS api_keys; def TIGHTFIT_K 4; def TIGHTFIT_KV_GB 6; def TIGHTFIT_CACHE 0.5; def TIGHTFIT_PARK_GB 1
 def TIGHTFIT_IDLE_S 60; def TIGHTFIT_KEEP 1; def TIGHTFIT_CACHE_DIR cache; def TIGHTFIT_CACHE_DISK_GB 15
-[ -n "$HOST" ] && export TIGHTFIT_HOST=$HOST
 ENVS=(); for v in $(compgen -e | grep '^TIGHTFIT_'); do ENVS+=(-e "$v"); done
 
 # Optional: with the kernel parameter numa=fake=8 the engine asks the host to move it between memory nodes

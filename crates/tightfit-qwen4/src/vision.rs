@@ -616,7 +616,7 @@ impl Vision {
 
     pub fn encode_url(&self, url: &str, cache: &mut ImgCache) -> Res<EncodedImg> {
         let bytes = fetch_image_bytes(url)?;
-        let sig = fnv64(&bytes) ^ ((self.max_tokens as u64) << 40) ^ self.proj_sig;
+        let sig = image_sig(&bytes) ^ ((self.max_tokens as u64) << 40) ^ self.proj_sig;
         if let Some(hit) = cache.get(sig) {
             return Ok(hit);
         }
@@ -631,7 +631,7 @@ impl Vision {
         F: FnMut(VisPreproc) -> Res<EncodedImg>,
     {
         let bytes = fetch_image_bytes(url)?;
-        let sig = fnv64(&bytes) ^ ((self.max_tokens as u64) << 40) ^ self.proj_sig;
+        let sig = image_sig(&bytes) ^ ((self.max_tokens as u64) << 40) ^ self.proj_sig;
         let waiter: Option<InflightImg>;
         let owner: Option<InflightImg>;
         {
@@ -883,6 +883,12 @@ impl Vision {
         let hash_tag = -(((sig & 0x3fff_ffff) as i32) + 1);
         Ok(EncodedImg { nx, ny, embds: Arc::new(embds), hash_tag })
     }
+}
+
+/// Cache key of an image: cryptographic, so that one client cannot craft an image that collides with another's
+fn image_sig(b: &[u8]) -> u64 {
+    let h = crate::disk_cache::sha256_bytes(b);
+    u64::from_le_bytes(h[..8].try_into().unwrap())
 }
 
 fn fnv64(b: &[u8]) -> u64 {

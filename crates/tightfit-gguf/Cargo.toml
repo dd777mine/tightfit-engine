@@ -2,6 +2,7 @@
 name = "tightfit-gguf"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 description = "GGUF loader and reference CPU decoders for the supported tensor types"
 
 [dependencies]

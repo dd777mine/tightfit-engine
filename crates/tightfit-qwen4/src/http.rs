@@ -1,8 +1,8 @@
 //! HTTP request parsing and responses: exactly as much as a local server needs.
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    net::TcpStream,
-    time::Duration,
+    net::{IpAddr, TcpStream},
+    time::{Duration, Instant},
 };
 
 pub struct Req {
@@ -13,13 +13,32 @@ pub struct Req {
     origin: Option<String>,
     key: Option<String>,
     cookie: String,
+    /// Client address: failed sign-ins are counted per address
+    pub peer: IpAddr,
 }
 const MAX_BODY: usize = 8 << 20;
+/// The whole request must arrive within this time, otherwise slow clients would hold every connection slot
+const READ_TOTAL: Duration = Duration::from_secs(30);
+
+struct Deadline<'a> {
+    s: &'a TcpStream,
+    until: Instant,
+}
+impl Read for Deadline<'_> {
+    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        self.s.set_read_timeout(Some(left.min(Duration::from_secs(10))))?;
+        self.s.read(b)
+    }
+}
 
 pub fn read(s: &TcpStream) -> Option<Req> {
-    s.set_read_timeout(Some(Duration::from_secs(10))).ok()?;
     s.set_write_timeout(Some(Duration::from_secs(10))).ok()?;
-    let mut r = BufReader::new(s).take((MAX_BODY + (64 << 10)) as u64);
+    let mut r = BufReader::new(Deadline { s, until: Instant::now() + READ_TOTAL }).take((MAX_BODY + (64 << 10)) as u64);
+    let peer = s.peer_addr().ok()?.ip();
     let mut line = String::new();
     r.read_line(&mut line).ok()?;
     let mut w = line.split_whitespace();
@@ -31,7 +50,7 @@ pub fn read(s: &TcpStream) -> Option<Req> {
         if l.trim().is_empty() {
             let mut b = vec![0; len];
             r.read_exact(&mut b).ok()?;
-            return Some(Req { method, path, body: String::from_utf8(b).ok()?, host, origin, key, cookie });
+            return Some(Req { method, path, body: String::from_utf8(b).ok()?, host, origin, key, cookie, peer });
         }
         let (k, v) = l.split_once(':')?;
         match k.trim().to_ascii_lowercase().as_str() {
@@ -86,6 +105,15 @@ pub fn event(mut s: &TcpStream, data: &str) -> bool {
 #[cfg(test)]
 impl Req {
     pub(crate) fn test(method: &str, body: &str, cookie: &str, origin: Option<&str>) -> Self {
-        Self { method: method.into(), path: String::new(), body: body.into(), host: "h:1".into(), origin: origin.map(Into::into), key: None, cookie: cookie.into() }
+        Self {
+            method: method.into(),
+            path: String::new(),
+            body: body.into(),
+            host: "h:1".into(),
+            origin: origin.map(Into::into),
+            key: None,
+            cookie: cookie.into(),
+            peer: std::net::Ipv4Addr::LOCALHOST.into(),
+        }
     }
 }

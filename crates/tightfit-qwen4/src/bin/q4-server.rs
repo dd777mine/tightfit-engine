@@ -227,7 +227,8 @@ fn prepare(s: TcpStream, r: &Req, sh: &Shared, incoming: &AtomicUsize, lease: Op
     };
     let effort = lease.as_ref().and_then(|l| l.effort).unwrap_or(effort);
     // Which reasoning effort the client asked for and which was applied: an unclear or missing field silently gives high
-    let asked = |k: &str| j.get(k).map_or_else(|| "none".into(), Json::dump);
+    // Cut to a short piece: the client controls the length
+    let asked = |k: &str| j.get(k).map_or_else(|| "none".into(), Json::dump).chars().take(40).collect::<String>();
     println!("[tightfit-engine] effort: reasoning_effort={} reasoningEffort={} enable_thinking={}, applied {effort}", asked("reasoning_effort"), asked("reasoningEffort"), asked("enable_thinking"));
     let now = || SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     let smp = Sampling {

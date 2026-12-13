@@ -6,8 +6,9 @@ use crate::{
     json::{quote, Json},
 };
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     io::{Read, Write},
+    net::IpAddr,
     path::PathBuf,
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -72,8 +73,8 @@ struct State {
     pass: String,
     keys: Vec<Key>,
     sessions: Vec<(String, u64)>,
-    fails: u32,
-    locked: Option<Instant>,
+    /// Failed sign-ins and the start of the pause, per client address
+    fails: HashMap<IpAddr, (u32, Option<Instant>)>,
 }
 
 pub struct Admin {
@@ -426,7 +427,7 @@ impl Admin {
         };
         match what {
             "setup" | "login" => {
-                if st.locked.is_some_and(|t| t.elapsed() < Duration::from_secs(LOCK_S)) {
+                if st.fails.get(&r.peer).and_then(|x| x.1).is_some_and(|t| t.elapsed() < Duration::from_secs(LOCK_S)) {
                     return fail("429 Too Many Requests", "too many attempts, wait a minute");
                 }
                 let (login, pass) = (get_s(&j, "login"), get_s(&j, "password"));
@@ -438,9 +439,14 @@ impl Admin {
                     !st.pass.is_empty() && login == self.login && same(&password_hash(&st.salt, &pass), &st.pass)
                 };
                 if !good {
-                    st.fails += 1;
-                    if st.fails >= TRIES {
-                        (st.fails, st.locked) = (0, Some(Instant::now()));
+                    // The table cannot grow without bound: finished pauses are dropped
+                    if st.fails.len() > 1000 {
+                        st.fails.retain(|_, x| x.1.is_some_and(|t| t.elapsed() < Duration::from_secs(LOCK_S)));
+                    }
+                    let f = st.fails.entry(r.peer).or_default();
+                    f.0 += 1;
+                    if f.0 >= TRIES {
+                        *f = (0, Some(Instant::now()));
                     }
                     return fail("401 Unauthorized", if what == "setup" { "wrong login or key" } else { "wrong login or password" });
                 }
@@ -453,7 +459,7 @@ impl Admin {
                         Err(e) => return fail("500 Internal Server Error", &e),
                     }
                 }
-                st.fails = 0;
+                st.fails.remove(&r.peer);
                 match self.enter(&mut st) {
                     Ok(c) => done(&st, vec![], Some(c)),
                     Err(e) => fail("500 Internal Server Error", &e),
@@ -590,6 +596,16 @@ mod tests {
         assert!(!a.check(&key) && a.allows(&fresh, "m1"));
         assert_eq!(post("delete", r#"{"name":"x"}"#, cookie).status, "200 OK");
         assert_eq!(a.keys(), 1);
+        // Failed sign-ins pause only the address they came from
+        let wrong = r#"{"login":"boss","password":"wrong-password"}"#;
+        for _ in 0..TRIES {
+            post("login", wrong, "");
+        }
+        let right = r#"{"login":"boss","password":"longpassword"}"#;
+        assert_eq!(post("login", right, "").status, "429 Too Many Requests");
+        let mut other = Req::test("POST", right, "", None);
+        other.peer = [192, 0, 2, 7].into();
+        assert_eq!(a.handle(&other, "login").status, "200 OK");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

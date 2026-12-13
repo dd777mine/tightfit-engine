@@ -11,7 +11,7 @@ def work():
         with lock:
             if not todo: return
             i = todo.pop(0)
-        a, b = i * CH, min(size, (i + 1) * CH)
+        a, b = i * CH, min(size, (i + 1) * CH); errors = 0
         while a < b:
             try:
                 r = urllib.request.urlopen(urllib.request.Request(url, headers={'Range': f'bytes={a}-{b-1}', 'User-Agent': 'curl/8'}), timeout=30)
@@ -20,9 +20,11 @@ def work():
                 while a < b:
                     d = r.read(min(1 << 20, b - a))
                     if not d: break
-                    os.pwrite(f, d, a); a += len(d); got[0] += len(d)
+                    os.pwrite(f, d, a); a += len(d); got[0] += len(d); errors = 0
                     if time.time() - t0 > 15 and (a - a0) / (time.time() - t0) < 3e5: break      # throttled connection: open a new one
-            except Exception as e: print('retry', i, e, flush=True); time.sleep(2)
+            except Exception as e:
+                errors += 1; print('retry', i, e, flush=True); time.sleep(2)
+                if errors >= 60: print('giving up: run again to resume', flush=True); os._exit(1)
         with lock: log.write(f'{i} '); log.flush()
 ts = [threading.Thread(target=work, daemon=True) for _ in range(n)]; [t.start() for t in ts]; last = 0
 while any(t.is_alive() for t in ts):
