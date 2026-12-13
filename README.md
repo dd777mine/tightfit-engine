@@ -58,6 +58,12 @@ Measured in an earlier build (16 chats against one at a time, 128-token replies,
 | GPU memory limit | GTT of about 19 GB (kernel parameter `amdgpu.gttsize`) |
 | Disk | An SSD, preferably NVMe: 38.9 GB for the model files, up to 15 GB of chat cache, plus the build image |
 
+### Memory layout: read this if your RAM differs
+
+With unequal memory modules, such as 8 + 32 GB, only part of the RAM runs in dual-channel mode and is noticeably faster. The engine places the weights there **by itself**: no setup is needed. At start it takes most of the free memory for a moment, looks at the physical addresses, keeps the fast pages for the model and gives the rest back (with the optional kernel parameter `numa=fake=8` it uses the memory nodes instead).
+
+The limit of the fast area is **fixed in the code for 8 + 32 GB** (physical addresses from 24.75 GiB, `EDGE` in [zone.rs](crates/tightfit-hip/src/zone.rs)). Other configurations have not been tried. With two equal modules the whole RAM is dual-channel, so the engine should work, but its placement report will be wrong and the start-up step is wasted effort.
+
 ## Quick start
 
 Download the model files (38.9 GB; the script shows the size and asks first):
