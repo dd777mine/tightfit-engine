@@ -61,6 +61,8 @@ Measured on a Ryzen 7 5700U (Vega 8) with 8 + 32 GB DDR4: the regular GSQ-RCO mo
 
 The engine does not change power limits. At a stock limit (12 W on this laptop-class chip) expect less: an earlier build read a 4096-token prompt at 246 tokens/s at 12 W; this build has not been measured there.
 
+Measured with the bundled `q4-bench` tool, not through the HTTP server.
+
 Prompt reading, median of 5 runs:
 
 | Prompt length | tokens/s |
@@ -80,13 +82,13 @@ Reply generation, greedy, 256 tokens. The draft model helps more the more predic
 
 ## Accuracy
 
-The engine trades precision for speed (packed activations, a compressed KV cache). Against llama.cpp on two reference texts, the greedy next token matched in 191 of 200 and 187 of 196 positions. Long-context quality has not been checked against a reference.
+The engine trades precision for speed (packed activations, a compressed KV cache). Against llama.cpp on two reference texts, the greedy next token matched in 188 to 196 of 200 positions on the first and 184 to 189 of 196 on the second, across development builds. The exact settings of this release have not been re-checked. Long-context quality has not been checked against a reference.
 
 The KV cache of the full-attention layers is rotated with a Hadamard transform (256) and then quantized. With `run/serve.sh`, keys take **4 bits** and values **3 bits** per number. `TIGHTFIT_K=8` keeps keys in 8 bits and `TIGHTFIT_V=4` gives values 4 bits, both at the cost of memory.
 
 ## Settings
 
-All settings are `TIGHTFIT_*` environment variables or lines in `tightfit.conf`. The full list with descriptions is in [crates/tightfit-hip/src/config.rs](crates/tightfit-hip/src/config.rs).
+All settings are `TIGHTFIT_*` environment variables or lines in `tightfit.conf` in the repository folder; the environment wins over the file. The full list with descriptions is in [crates/tightfit-hip/src/config.rs](crates/tightfit-hip/src/config.rs).
 
 ## Security
 

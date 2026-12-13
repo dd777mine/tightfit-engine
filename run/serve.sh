@@ -27,9 +27,14 @@ done
 # API keys: created on the first start, required for every request
 [ -s api_keys ] || { umask 077; echo "main:sk-tf-$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" > api_keys; echo "New API key written to $R/api_keys"; }
 
-# Defaults tuned for speed with 40 GB; each can be overridden from the environment
-export TIGHTFIT_KEYS=${TIGHTFIT_KEYS:-api_keys} TIGHTFIT_K=${TIGHTFIT_K:-4} TIGHTFIT_KV_GB=${TIGHTFIT_KV_GB:-6} TIGHTFIT_CACHE=${TIGHTFIT_CACHE:-0.5} TIGHTFIT_PARK_GB=${TIGHTFIT_PARK_GB:-1}
-export TIGHTFIT_IDLE_S=${TIGHTFIT_IDLE_S:-60} TIGHTFIT_KEEP=${TIGHTFIT_KEEP:-1} TIGHTFIT_CACHE_DIR=${TIGHTFIT_CACHE_DIR:-cache} TIGHTFIT_CACHE_DISK_GB=${TIGHTFIT_CACHE_DISK_GB:-15}
+# Defaults tuned for speed with 40 GB. A value from the environment or from tightfit.conf wins
+CONF=${TIGHTFIT_CONFIG:-tightfit.conf}
+def() {
+  [ -n "${!1}" ] && { export "$1"; return; }
+  grep -qsE "^[[:space:]]*$1[[:space:]]*=" "$CONF" || export "$1=$2"
+}
+def TIGHTFIT_KEYS api_keys; def TIGHTFIT_K 4; def TIGHTFIT_KV_GB 6; def TIGHTFIT_CACHE 0.5; def TIGHTFIT_PARK_GB 1
+def TIGHTFIT_IDLE_S 60; def TIGHTFIT_KEEP 1; def TIGHTFIT_CACHE_DIR cache; def TIGHTFIT_CACHE_DISK_GB 15
 [ -n "$HOST" ] && export TIGHTFIT_HOST=$HOST
 ENVS=(); for v in $(compgen -e | grep '^TIGHTFIT_'); do ENVS+=(-e "$v"); done
 
