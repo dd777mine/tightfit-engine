@@ -13,6 +13,7 @@ pub const KEYS: &[(&str, &str, &str)] = &[
     ("TIGHTFIT_MMPROJ", "", "vision projector (mmproj); empty means look next to the model"),
     ("TIGHTFIT_CTX", "", "context in tokens"),
     ("TIGHTFIT_FAST_CAP", "", "how many bytes to take in the fast memory zone"),
+    ("TIGHTFIT_FAST_FROM_GB", "", "physical address in GiB where fast (dual-channel) memory begins; unset means 24.75 (8 + 32 GB)"),
     ("TIGHTFIT_MEMS", "", "memory nodes of the fast zone (cpuset.mems)"),
     ("TIGHTFIT_ZONE", "", "print placement by memory zone"),
     ("TIGHTFIT_HEAT_OUT", "", "where to write expert frequencies"),

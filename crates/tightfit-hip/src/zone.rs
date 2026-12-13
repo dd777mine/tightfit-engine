@@ -8,7 +8,13 @@ use std::fs::File;
 
 const HP: usize = 2 << 20;
 const PAGE: usize = 4096;
+/// Physical address where the dual-channel zone begins with 8 + 32 GB of RAM (24.75 GiB)
 const EDGE: u64 = 99 << 28;
+/// The same boundary for another memory configuration, set by the user in GiB
+fn edge_setting() -> Option<u64> {
+    let gib: f64 = crate::config::var("TIGHTFIT_FAST_FROM_GB").ok()?.parse().ok()?;
+    (gib >= 0.0).then_some((gib * (1u64 << 30) as f64) as u64)
+}
 /// How much memory is always left to the other programs on the machine
 const RESERVE_KB: u64 = 5 << 19; // 2.5 GiB
 const MAX_PLUG: usize = 38 << 30;
@@ -32,7 +38,8 @@ pub struct Placement {
 }
 
 fn has_numa_fast_nodes() -> bool {
-    std::path::Path::new("/sys/devices/system/node/node7/meminfo").exists() && !std::path::Path::new("/sys/devices/system/node/node8").exists()
+    // Nodes 5-7 are the fast zone only for the built-in boundary
+    edge_setting().is_none() && std::path::Path::new("/sys/devices/system/node/node7/meminfo").exists() && !std::path::Path::new("/sys/devices/system/node/node8").exists()
 }
 
 /// Total free memory in the fast NUMA nodes 5..7, bytes
@@ -196,6 +203,7 @@ pub fn alloc_fast(need: usize) -> Res<(Buf, Placement)> {
     let (mut fast, mut slow) = (0usize, 0usize);
     let mut free: Vec<(usize, usize)> = Vec::new();
     let mut e = [0u64; HP / PAGE];
+    let edge = edge_setting().unwrap_or(EDGE);
     for i in 0..MAX_PLUG / HP {
         if fast >= want || (i % 16 == 0 && avail_kb()? < RESERVE_KB) {
             break;
@@ -209,7 +217,7 @@ pub fn alloc_fast(need: usize) -> Res<(Buf, Placement)> {
             if v >> 63 != 0 && pa == 0 {
                 return Err("[tightfit-engine] physical addresses are hidden: CAP_SYS_ADMIN is needed".into());
             }
-            if pa >= EDGE {
+            if pa >= edge {
                 fast += PAGE;
                 match free.last_mut() {
                     Some(l) if l.0 + l.1 == p + k * PAGE => l.1 += PAGE,

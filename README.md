@@ -62,7 +62,18 @@ Measured in an earlier build (16 chats against one at a time, 128-token replies,
 
 With unequal memory modules, such as 8 + 32 GB, only part of the RAM runs in dual-channel mode and is noticeably faster. The engine places the weights there **by itself**: no setup is needed. At start it takes most of the free memory for a moment, looks at the physical addresses, keeps the fast pages for the model and gives the rest back (with the optional kernel parameter `numa=fake=8` it uses the memory nodes instead).
 
-The limit of the fast area is **fixed in the code for 8 + 32 GB** (physical addresses from 24.75 GiB, `EDGE` in [zone.rs](crates/tightfit-hip/src/zone.rs)). Other configurations have not been tried. With two equal modules the whole RAM is dual-channel, so the engine should work, but its placement report will be wrong and the start-up step is wasted effort.
+The built-in start of the fast area is for **8 + 32 GB** (physical address 24.75 GiB). For another configuration set it by hand, in GiB:
+
+```bash
+TIGHTFIT_FAST_FROM_GB=8.75 TIGHTFIT_ZONE=1 run/serve.sh
+```
+
+or put `TIGHTFIT_FAST_FROM_GB=8.75` into `tightfit.conf`.
+
+- **Two equal modules** (all memory is dual-channel): set `0`.
+- **Unequal modules:** a starting guess is *top of physical RAM minus twice the smaller module*; the top is usually a little above the installed amount (40.75 GiB for 40 GB here). For 8 + 16 GB that gives 8.75. This rule comes from one machine and is not verified on others.
+- With `TIGHTFIT_ZONE=1` the start-up log shows how much fast memory was found. Compare the prompt speed of a few values to confirm.
+- Do not use `numa=fake=8` with a hand-set value.
 
 ## Quick start
 
