@@ -8,12 +8,45 @@ This is my personal solution for my own machine. It is published as is: one mode
 
 ## What it does
 
-- Runs a 35B mixture-of-experts model (GSQ-RCO IQ3_XXS quantization) with the DFlash2 draft model on an APU with shared memory.
-- OpenAI-compatible API (`/v1/chat/completions` with streaming and tool calls, `/v1/models`).
-- Image input (the model's vision encoder, on the GPU).
-- Web chat with live metrics, and an admin page for API keys with limits and usage statistics. Both in English and Russian.
-- Several chats at once; past chats are cached in RAM and on SSD, so a repeated prefix is not read again.
-- Context up to 262144 tokens.
+A 35B mixture-of-experts model (GSQ-RCO IQ3_XXS) on an APU with shared memory, with an OpenAI-compatible API, a web chat and an admin page. Context up to 262144 tokens.
+
+### It does not read the same text twice
+
+Reading the prompt is the slow part on a small GPU, and agents such as coding assistants send the whole history again on every turn. So the engine keeps what it has already read.
+
+- **Live chats stay in GPU memory.** The next turn of a chat continues where it stopped.
+- **Replies are remembered exactly as the model produced them.** A client sends a reply back as plain text, which does not always turn into the same tokens; the engine matches it to the stored tokens, so the cache is not lost after every answer.
+- **A shared beginning is stored once.** Two programs or users with the same tool list and system prompt reuse each other's work. If two such requests with a long common start (512 tokens or more) arrive together, the second waits for the first to read the common part instead of reading it in parallel.
+- **RAM and SSD levels.** Finished or idle chats move to RAM and then to SSD. A record on SSD holds only what is new compared with the record it continues, records are written in the background, survive a server restart and expire after 14 days or when the size limit is reached (15 GB in `run/serve.sh`).
+- **Switching the reasoning effort** reuses a previously read prefix where it can.
+- **Images too.** Chats with images are cached like text chats, and a recently encoded image is not encoded again.
+
+In an earlier build an 8330-token prefix came back from SSD after a restart in 0.3 s, and a second request sharing a 4835-token beginning took 0.7 s instead of 17 s. A very long chat is large on disk (about 0.9 GB at 150K tokens) and takes much longer to load back.
+
+### Several chats at once
+
+- Chats are created on request and share one memory pool (`TIGHTFIT_KV_GB`); each grows as its history grows.
+- The answers of all active chats are computed in **one batch**: the large matrices and experts run once per batch, and the number of GPU kernel launches does not grow with the number of chats.
+- Short prompt tails are read inside the same batch; long prompts are read in pieces between batches, so one long prompt does not freeze the others.
+- When memory or slots run out, the longest running reply is **paused and parked** (in RAM, then on SSD) and resumed later, so waiting requests are not stuck behind it.
+- A client that disconnects stops using the GPU.
+
+Measured in an earlier build (16 chats against one at a time, 128-token replies, median of 5 alternating runs, 25 W, a different fine-tune of the same model): total output 48.8 tokens/s against 18.0, and the first token after 9 s against 19 s. Several chats work, but this is the least polished part: long sessions that do not fit together take turns.
+
+### Speed tricks
+
+- **Draft model (DFlash2) with a tree of guesses.** The small model proposes several tokens ahead, including alternative branches, and the main model checks all of them in one pass. The main model checks every token itself, so the draft model is there for speed only.
+- **Two memory zones.** The hottest data is placed in the faster part of RAM; with the tested setup all experts fit there.
+- **The n-gram table stays on disk** (21.8 GB of the 38.9 GB of model files) and only the needed rows are read, so it does not have to fit in RAM. An NVMe SSD is assumed.
+- **Compressed KV cache** (see Accuracy).
+- Hand-written kernels for gfx90c.
+
+### API, web chat, admin
+
+- `/v1/chat/completions` with streaming, tool calls, reasoning effort (`off`, `low`, `high`, `xhigh`) and image input; `/v1/models`; `/health`; `/metrics`.
+- **Web chat:** streaming replies with a stop button, reasoning effort and temperature, and a live panel: prompt and reply speed, speed history, GPU clock, temperature and power, memory use. Text only: send images through the API.
+- **Admin page** (`/admin`): create, disable, reissue and delete keys; per key, limits on requests per minute, parallel requests, reply length and tokens per day, an expiry date and a forced reasoning effort; usage statistics for 30 days. Keys and the password are stored only as hashes.
+- Both pages are in English and Russian.
 
 ## Requirements
 
@@ -23,7 +56,7 @@ This is my personal solution for my own machine. It is published as is: one mode
 | RAM | 40 GB, dual channel, is what is tested. The start script refuses below 36 GiB. |
 | OS | Linux with the `amdgpu` driver and `/dev/kfd`, Docker, `python3` |
 | GPU memory limit | GTT of about 19 GB (kernel parameter `amdgpu.gttsize`) |
-| Disk | 38.9 GB for the model files, plus the build image |
+| Disk | An SSD, preferably NVMe: 38.9 GB for the model files, up to 15 GB of chat cache, plus the build image |
 
 ## Quick start
 
