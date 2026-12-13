@@ -1,0 +1,10 @@
+[package]
+name = "tightfit-ref"
+version = "0.1.0"
+edition = "2021"
+description = "Reading llama.cpp reference dumps, comparison and expert statistics"
+
+[dependencies]
+
+[lints]
+workspace = true

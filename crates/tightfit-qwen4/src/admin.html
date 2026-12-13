@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tightfit-engine · admin</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f4f5f3;--panel:#fff;--ink:#1b1f1d;--dim:#66706b;--line:#dde1de;--acc:#0f766e;--acc-ink:#fff;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#121514;--panel:#1a1e1c;--ink:#e4e9e6;--dim:#8f9a95;--line:#2b312e;--acc:#2dd4bf;--acc-ink:#06201c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:16px;margin:0 auto 0 0}
+a{color:var(--acc)}
+main{max-width:1100px;margin:0 auto;padding:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.login{max-width:360px;margin:12vh auto}
+h2{font-size:15px;margin:0 0 12px}
+label{display:block;font-size:13px;color:var(--dim);margin-bottom:10px}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;width:100%;margin-top:4px}
+input[type=checkbox]{width:auto;margin-right:6px}
+button{font:inherit;border:1px solid var(--line);background:none;color:var(--ink);border-radius:8px;padding:6px 14px;cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+button.bad{color:#c2410c}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.err{color:#c2410c;min-height:1.5em;margin:8px 0 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.stats div{border-top:2px solid var(--acc);padding-top:6px;font-variant-numeric:tabular-nums}
+.stats b{display:block;font-size:20px}
+.stats span,.dim{color:var(--dim);font-size:13px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row h2{margin:0 auto 0 0}
+code{font:13px var(--mono);overflow-wrap:anywhere}
+.new{border-color:var(--acc)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:48px;margin:8px 0}
+.bars i{flex:1;max-width:14px;background:var(--acc);min-height:1px;border-radius:2px 2px 0 0}
+summary{cursor:pointer;color:var(--dim);font-size:13px}
+.off{opacity:.6}
+pre{font:13px/1.5 var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:260px;white-space:pre-wrap;overflow-wrap:anywhere}
+.checks{display:flex;gap:6px 16px;flex-wrap:wrap;margin-bottom:10px}
+.checks label{margin:0;color:var(--ink)}
+</style>
+</head>
+<body>
+<header><h1>tightfit-engine · <span data-en="admin" data-ru="админка"></span></h1><span class="dim" id="who"></span><a href="/" data-en="Chat" data-ru="Чат"></a><button id="pwbtn" hidden data-en="Change password" data-ru="Сменить пароль"></button><button id="out" hidden data-en="Sign out" data-ru="Выйти"></button><button id="lang"></button></header>
+<main id="main"></main>
+<script>
+const $=id=>document.getElementById(id);
+const LANG=localStorage.getItem('tfLang')||(navigator.language.startsWith('ru')?'ru':'en');
+const L=(en,ru)=>LANG=='ru'?ru:en,LOC=LANG=='ru'?'ru-RU':'en-US';
+document.documentElement.lang=LANG;$('lang').textContent=LANG=='ru'?'EN':'RU';$('lang').onclick=()=>{localStorage.setItem('tfLang',LANG=='ru'?'en':'ru');location.reload()};
+document.querySelectorAll('[data-en]').forEach(e=>e.textContent=e.dataset[LANG]);
+function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k in e&&k!='list')e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null));return e}
+const fmt=x=>x>=1e6?(x/1e6).toFixed(1)+L('M',' млн'):x>=1e4?(x/1e3).toFixed(0)+L('k',' тыс'):String(x);
+const when=t=>t?new Date(t*1000).toLocaleString(LOC,{dateStyle:'short',timeStyle:'short'}):'—';
+async function call(what,body){const r=await fetch('/admin/api/'+what,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error.message);return j}
+function field(text,input){return el('label',{},text,input)}
+function form(title,fields,button,submit){const err=el('p',{className:'err',role:'alert'});
+ const f=el('form',{className:'card login'},el('h2',{},title),...fields,el('button',{className:'go',type:'submit'},button),err);
+ f.onsubmit=async e=>{e.preventDefault();try{await submit();await load()}catch(x){err.textContent=x.message}};return f}
+function sign(setup){const login=el('input',{autocomplete:'username',required:true}),pass=el('input',{type:'password',autocomplete:setup?'new-password':'current-password',required:true,minLength:8}),key=el('input',{type:'password',autocomplete:'off',required:setup});
+ $('main').replaceChildren(form(setup?L('First sign-in: set a password','Первый вход: задайте пароль'):L('Sign in','Вход'),[field(L('Login','Логин'),login),field(setup?L('New password (8+ characters)','Новый пароль (от 8 знаков)'):L('Password','Пароль'),pass),setup?field(L('A valid API key','Действующий API-ключ'),key):null],setup?L('Set and sign in','Задать и войти'):L('Sign in','Войти'),
+  ()=>call(setup?'setup':'login',{login:login.value,password:pass.value,key:key.value})))}
+$('pwbtn').onclick=()=>{const old=el('input',{type:'password',autocomplete:'current-password',required:true}),pass=el('input',{type:'password',autocomplete:'new-password',required:true,minLength:8});
+ $('main').replaceChildren(form(L('Change password','Смена пароля'),[field(L('Old password','Старый пароль'),old),field(L('New password (8+ characters)','Новый пароль (от 8 знаков)'),pass)],L('Change','Сменить'),()=>call('password',{old:old.value,password:pass.value})))};
+$('out').onclick=async()=>{await call('logout',{});load()};
+let shown='',models=[];
+const base=()=>location.origin+'/v1';
+// Clipboard: navigator.clipboard is unavailable over plain HTTP
+function copy(text,btn){const ok=()=>{const t=btn.textContent;btn.textContent=L('Copied','Скопировано');setTimeout(()=>btn.textContent=t,1500)};
+ if(window.isSecureContext&&navigator.clipboard){navigator.clipboard.writeText(text).then(ok);return}
+ const a=el('textarea',{value:text});a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const done=document.execCommand('copy');a.remove();done?ok():btn.textContent=L('Select and copy by hand','Выделите и скопируйте вручную')}
+function opencode(key,list,max){const level=e=>({reasoningEffort:e});
+ const m=Object.fromEntries(list.map(x=>[x.id,{name:x.id,reasoning:true,tool_call:true,attachment:true,modalities:{input:['text','image'],output:['text']},limit:{context:x.context,output:max||65536},options:level('low'),variants:{none:level('none'),low:level('low'),medium:{disabled:true},high:level('high'),xhigh:level('xhigh')}}]));
+ return JSON.stringify({$schema:'https://opencode.ai/config.json',provider:{'tightfit-engine':{npm:'@ai-sdk/openai-compatible',name:'tightfit-engine',options:{baseURL:base(),apiKey:key,timeout:false,headerTimeout:false},models:m}}},null,2)}
+function guide(name,key,list,max){const m=list[0]?.id||'qwen4-35b-a3b';
+ return L(`Access to tightfit-engine (key "${name}")
+
+Base URL: ${base()}
+API key: ${key}
+Models: ${list.map(x=>x.id+' (context '+x.context+' tokens)').join(', ')||'none allowed'}
+The API is OpenAI-compatible. Web chat: ${location.origin}/
+
+OpenCode — add to opencode.json:
+${opencode(key,list,max)}
+
+Test from a terminal:
+curl ${base()}/chat/completions -H "Authorization: Bearer ${key}" -H "Content-Type: application/json" -d '{"model":"${m}","messages":[{"role":"user","content":"Hello"}]}'
+
+Python (pip install openai):
+from openai import OpenAI
+client = OpenAI(base_url="${base()}", api_key="${key}")
+print(client.chat.completions.create(model="${m}", messages=[{"role": "user", "content": "Hello"}]).choices[0].message.content)
+`,`Доступ к tightfit-engine (ключ «${name}»)
+
+Адрес (Base URL): ${base()}
+Ключ API: ${key}
+Модели: ${list.map(x=>x.id+' (контекст '+x.context+' токенов)').join(', ')||'нет разрешённых'}
+API совместимо с OpenAI. Веб-чат: ${location.origin}/
+
+OpenCode — добавить в opencode.json:
+${opencode(key,list,max)}
+
+Проверка из консоли:
+curl ${base()}/chat/completions -H "Authorization: Bearer ${key}" -H "Content-Type: application/json" -d '{"model":"${m}","messages":[{"role":"user","content":"Привет"}]}'
+
+Python (pip install openai):
+from openai import OpenAI
+client = OpenAI(base_url="${base()}", api_key="${key}")
+print(client.chat.completions.create(model="${m}", messages=[{"role": "user", "content": "Привет"}]).choices[0].message.content)
+`)}
+const allowed=k=>models.filter(m=>k.all_models||k.models.includes(m.id));
+function stat(v,l){return el('div',{},el('b',{},v),el('span',{},l))}
+function keyCard(k,day){
+ const today=k.days.find(d=>d.day==day)||{requests:0,prompt:0,cached:0,out:0};
+ const num=v=>el('input',{type:'number',min:0,value:v||'',placeholder:L('no limit','без предела')});
+ const rpm=num(k.rpm),max=num(k.max_tokens),daily=num(k.daily_tokens),par=num(k.parallel);
+ const exp=el('input',{type:'date',value:k.expires?new Date(k.expires*1000).toISOString().slice(0,10):''});
+ const note=el('input',{value:k.note,maxLength:200});
+ const effort=el('select',{},...[['',L('as the client asks','как просит клиент')],['off',L('no reasoning','без рассуждений')],['low',L('low','низкий')],['high',L('high','высокий')],['xhigh',L('maximum','максимальный')]].map(([v,t])=>el('option',{value:v},t)));effort.value=k.effort;
+ const on=el('input',{type:'checkbox',checked:k.enabled});
+ const all=el('input',{type:'checkbox',checked:k.all_models});
+ const picks=models.map(m=>el('input',{type:'checkbox',value:m.id,checked:k.all_models||k.models.includes(m.id),disabled:k.all_models}));
+ all.onchange=()=>picks.forEach(p=>{p.disabled=all.checked;if(all.checked)p.checked=true});
+ const err=el('span',{className:'err',role:'alert'});
+ const act=async(what,body)=>{try{await call(what,body);await load(true)}catch(x){err.textContent=x.message}};
+ const top=Math.max(1,...k.days.map(d=>d.out+d.prompt-d.cached));
+ const bars=el('div',{className:'bars'},...Array.from({length:30},(_,i)=>{const d=k.days.find(x=>x.day==day-29+i);const v=d?d.out+d.prompt-d.cached:0;return el('i',{style:`height:${Math.round(100*v/top)}%`,title:new Date((day-29+i)*86400000).toLocaleDateString(LOC)+': '+fmt(v)+L(' tok., requests ',' ток., запросов ')+(d?d.requests:0)})}));
+ const box=el('details',{open:shown==k.name},el('summary',{},L('Settings and 30-day chart','Настройки и график за 30 дней')),
+  el('div',{className:'dim'},L('New tokens per day (cached excluded)','Новые токены по дням (без взятых из кэша)')),bars,
+  el('div',{className:'fields'},field(L('Requests per minute','Запросов в минуту'),rpm),field(L('Concurrent requests','Одновременных запросов'),par),field(L('Output tokens per request','Токенов ответа на запрос'),max),field(L('Tokens per day (UTC)','Токенов в сутки (UTC)'),daily),field(L('Valid until','Действует до'),exp),field(L('Reasoning','Рассуждения'),effort),field(L('Note','Заметка'),note)),
+  el('div',{className:'dim'},L('Models of this key','Модели ключа')),el('div',{className:'checks'},el('label',{},all,L('all, including future ones','все, включая будущие')),...models.map((m,i)=>el('label',{},picks[i],m.id))),
+  el('div',{className:'row'},el('label',{},on,L('Key enabled','Ключ включён')),el('button',{className:'go',onclick:()=>act('update',{name:k.name,enabled:on.checked,rpm:+rpm.value,parallel:+par.value,max_tokens:+max.value,daily_tokens:+daily.value,expires:exp.value?Date.parse(exp.value+'T23:59:59Z')/1000:0,effort:effort.value,note:note.value,all_models:all.checked,models:picks.filter(p=>p.checked).map(p=>p.value)})},L('Save','Сохранить')),
+   el('button',{onclick:e=>copy(guide(k.name,L('YOUR_KEY','ВАШ_КЛЮЧ'),allowed(k),k.max_tokens),e.target),title:L('The key itself is not stored; the text has a placeholder','Сам ключ не хранится, в тексте будет место для него')},L('Copy instructions','Копировать инструкцию')),
+   el('button',{onclick:async()=>{if(!confirm(L('Issue a new secret for "'+k.name+'"? The old one stops working at once.','Выдать новый секрет для «'+k.name+'»? Старый сразу перестанет работать.')))return;try{const r=await call('reissue',{name:k.name});fresh={name:k.name,key:r.key};await load(true);scrollTo(0,0)}catch(x){err.textContent=x.message}}},L('Reissue','Перевыпустить')),
+   el('button',{className:'bad',onclick:()=>{if(confirm(L('Delete the key "'+k.name+'"? Clients using it will stop working.','Удалить ключ «'+k.name+'»? Клиенты с ним перестанут работать.')))act('delete',{name:k.name})}},L('Delete','Удалить')),err));
+ box.ontoggle=()=>{if(box.open)shown=k.name;else if(shown==k.name)shown=''};
+ return el('section',{className:'card'+(k.enabled?'':' off')},
+  el('div',{className:'row'},el('h2',{},k.name+(k.enabled?'':L(' — disabled',' — выключен'))),el('code',{},k.prefix+'…'),el('span',{className:'dim'},L('created ','создан ')+when(k.created)+L(' · last used ',' · был ')+when(k.last_used)+(k.active?L(' · active now ',' · сейчас ')+k.active:''))),
+  k.note?el('div',{className:'dim'},k.note):null,
+  el('div',{className:'dim'},L('Models: ','Модели: ')+(k.all_models?L('all','все'):allowed(k).map(m=>m.id).join(', ')||L('none','ни одной'))),
+  el('div',{className:'stats'},stat(fmt(today.requests),L('requests today','запросов сегодня')),stat(fmt(today.prompt-today.cached+today.out),L('new tokens today','новых токенов сегодня')),stat(fmt(k.requests),L('requests total','запросов всего')),stat(fmt(k.prompt),L('prompt tokens','токенов промпта')),stat(k.prompt?Math.round(100*k.cached/k.prompt)+'%':'—',L('from cache','из кэша')),stat(fmt(k.out),L('output tokens','токенов ответа')),stat(fmt(k.rejected),L('rejected by limits','отказов по пределам')),stat(fmt(k.errors),L('errors','ошибок'))),
+  box)}
+let fresh=null;
+function home(j){
+ const name=el('input',{required:true,maxLength:40,placeholder:L('for example, opencode-laptop','например, opencode-ноутбук')}),err=el('p',{className:'err',role:'alert'});
+ const add=el('form',{className:'card'},el('h2',{},L('New key','Новый ключ')),el('div',{className:'row'},name,el('button',{className:'go',type:'submit'},L('Create','Создать'))),err);
+ name.style.width='min(320px,100%)';
+ add.onsubmit=async e=>{e.preventDefault();try{const r=await call('create',{name:name.value});fresh={name:name.value,key:r.key};await load(true)}catch(x){err.textContent=x.message}};
+ let once=null;
+ if(fresh){const k=j.keys.find(k=>k.name==fresh.name),list=k?allowed(k):models,text=guide(fresh.name,fresh.key,list,k?.max_tokens);
+  once=el('div',{className:'card new'},el('h2',{},L('Key "'+fresh.name+'" — shown only once','Ключ «'+fresh.name+'» — показывается один раз')),el('div',{},el('code',{},fresh.key)),el('pre',{},text),
+   el('div',{className:'row'},el('button',{className:'go',onclick:e=>copy(text,e.target)},L('Copy with instructions','Копировать с инструкцией')),el('button',{onclick:e=>copy(fresh.key,e.target)},L('Key only','Только ключ')),el('button',{onclick:e=>copy(opencode(fresh.key,list,k?.max_tokens),e.target)},L('OpenCode settings','Настройки OpenCode')),el('button',{onclick:()=>{fresh=null;load(true)}},L('Hide','Скрыть'))))}
+ const sum=f=>j.keys.reduce((a,k)=>a+f(k),0),td=k=>k.days.find(d=>d.day==j.day)||{requests:0,prompt:0,cached:0,out:0};
+ const total=el('div',{className:'card'},el('h2',{},L('Summary','Сводка')),el('div',{className:'dim',id:'srv'},L('Server: …','Сервер: …')),
+  el('div',{className:'stats'},stat(j.keys.filter(k=>k.enabled).length+L(' of ',' из ')+j.keys.length,L('keys enabled','ключей включено')),stat(fmt(sum(k=>td(k).requests)),L('requests today','запросов сегодня')),stat(fmt(sum(k=>{const d=td(k);return d.prompt-d.cached+d.out})),L('new tokens today','новых токенов сегодня')),stat(fmt(sum(k=>k.requests)),L('requests total','запросов всего')),stat(fmt(sum(k=>k.prompt+k.out)),L('tokens total','токенов всего'))),
+  el('div',{},'Base URL: ',el('code',{},base()),' ',el('button',{onclick:e=>copy(base(),e.target)},L('Copy','Копировать'))),
+  el('div',{},L('Models: ','Модели: '),...models.map(m=>el('code',{},m.id+' · '+fmt(m.context)+L(' tok. ',' ток. ')))));
+ $('main').replaceChildren(...[once,total,add,...j.keys.map(k=>keyCard(k,j.day))].filter(Boolean));status()}
+// What the server is doing now
+async function status(){const t=$('srv');if(!t)return;try{const m=await(await fetch('/metrics')).json();
+ t.textContent=L('Server: ','Сервер: ')+({idle:L('idle','свободен'),load:L('loading a chat from cache','поднимает чат из кэша'),read:L('reading a prompt','читает промпт'),write:L('replying','отвечает'),vision:L('reading an image','читает картинку')}[m.phase]||m.phase)+(m.active?L(' · active ',' · в работе ')+m.active:'')+(m.queued?L(' · queued ',' · в очереди ')+m.queued:'')+(m.now.out?L(' · last reply ',' · последний ответ ')+m.now.out_tps.toFixed(1)+L(' tok/s',' ток/с'):'')}catch(x){t.textContent=L('The server is not responding','Сервер не отвечает')}}
+setInterval(status,5000);
+async function load(keep){
+ const j=await call('state');$('who').textContent=j.authed?j.login:'';$('out').hidden=$('pwbtn').hidden=!j.authed;
+ if(!keep)fresh=null;models=j.models||[];
+ if(j.setup)sign(true);else if(!j.authed)sign(false);else home(j)}
+load().catch(x=>$('main').textContent=x.message);
+</script>
+</body>
+</html>

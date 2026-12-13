@@ -1,0 +1,13 @@
+[package]
+name = "tightfit-qwen4"
+version = "0.1.0"
+edition = "2021"
+description = "Qwen4-35B-A3B on Vega 8: weights in two memory zones, graph, n-grams, drafter"
+
+[dependencies]
+tightfit-gguf = { path = "../tightfit-gguf" }
+tightfit-hip = { path = "../tightfit-hip" }
+tightfit-ref = { path = "../tightfit-ref" }
+
+[lints]
+workspace = true

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tightfit-engine</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f4f5f3;--panel:#fff;--ink:#1b1f1d;--dim:#66706b;--line:#dde1de;--acc:#0f766e;--acc-ink:#fff;--user:#e6efec;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#121514;--panel:#1a1e1c;--ink:#e4e9e6;--dim:#8f9a95;--line:#2b312e;--acc:#2dd4bf;--acc-ink:#06201c;--user:#203430}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 320px;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Segoe UI",sans-serif}
+main{display:flex;flex-direction:column;min-height:0}
+#log{flex:1;overflow-y:auto;padding:24px 16px}
+#log>*{max-width:760px;margin:0 auto 18px}
+.empty{color:var(--dim);margin-top:30vh!important;text-align:center}
+.user{background:var(--user);padding:10px 14px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bot .text{white-space:pre-wrap;overflow-wrap:anywhere}
+.bot pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font:13px/1.5 var(--mono);white-space:pre}
+.bot code{font:13px var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.bot pre code{border:0;padding:0;background:none}
+details{color:var(--dim);font-size:14px;margin-bottom:8px}
+details div{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 0 4px 12px;border-left:2px solid var(--line);margin-top:6px}
+summary{cursor:pointer}
+.meta{color:var(--dim);font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
+.bad{color:#c2410c}
+form{border-top:1px solid var(--line);padding:12px 16px;background:var(--panel)}
+form>div{max-width:760px;margin:0 auto}
+textarea{width:100%;min-height:52px;max-height:40vh;resize:none;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;padding:12px 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:8px;font-size:13px;color:var(--dim)}
+.row label{display:flex;gap:6px;align-items:center}
+select,input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+input{width:64px}
+button{font:inherit;border:1px solid var(--line);background:none;color:var(--ink);border-radius:8px;padding:6px 14px;cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);margin-left:auto}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+aside{border-left:1px solid var(--line);background:var(--panel);padding:18px;overflow-y:auto;font-variant-numeric:tabular-nums}
+h1{font-size:15px;margin:0}
+.state{color:var(--dim);font-size:13px;margin-bottom:16px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.big div{border-top:2px solid var(--acc);padding-top:6px}
+.big b{display:block;font-size:30px;line-height:1.15;font-weight:600}
+.big span,h2{font-size:12px;color:var(--dim);font-weight:400}
+h2{margin:18px 0 6px;font-weight:600}
+dl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:0;font-size:13px}
+dt{color:var(--dim)}dd{margin:0;text-align:right}
+svg{width:100%;height:56px;display:block}
+@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}aside{order:-1;border-left:0;border-bottom:1px solid var(--line);padding:10px 16px}aside .more{display:none}.big b{font-size:22px}.state{margin-bottom:6px}}
+</style>
+</head>
+<body>
+<main>
+<div id="log" aria-live="polite"><p class="empty" id="empty"></p></div>
+<form id="f"><div>
+<textarea id="q" autofocus></textarea>
+<div class="row">
+<label><span data-en="Reasoning" data-ru="Рассуждения"></span> <select id="effort"><option value="off" data-en="off" data-ru="нет"></option><option value="low" selected data-en="low" data-ru="коротко"></option><option value="high" data-en="high" data-ru="подробно"></option><option value="xhigh" data-en="maximum" data-ru="максимум"></option></select></label>
+<label><span data-en="Temperature" data-ru="Температура"></span> <input id="temp" type="number" min="0" max="2" step="0.1" value="0.6"></label>
+<button type="button" id="new" data-en="New chat" data-ru="Новый чат"></button>
+<button class="go" id="go" data-en="Send" data-ru="Отправить"></button>
+</div></div></form>
+</main>
+<aside>
+<span style="float:right;font-size:13px"><a href="/admin" style="color:var(--acc)" data-en="Keys" data-ru="Ключи"></a> <button type="button" id="lang" style="padding:0 6px"></button></span><h1>tightfit-engine</h1><div class="state" id="state"></div>
+<div class="big"><div><b id="ptps">–</b><span data-en="prompt, tok/s" data-ru="чтение промпта, ток/с"></span></div><div><b id="otps">–</b><span data-en="output, tok/s" data-ru="ответ, ток/с"></span></div></div>
+<div class="more">
+<h2 data-en="Speed of recent replies" data-ru="Скорость последних ответов"></h2><svg id="plot" viewBox="0 0 280 56" preserveAspectRatio="none" aria-label="speed"></svg>
+<h2 data-en="This reply" data-ru="Этот ответ"></h2><dl id="now"></dl>
+<h2 data-en="GPU" data-ru="Видеокарта"></h2><dl id="gpu"></dl>
+<h2 data-en="Memory and model" data-ru="Память и модель"></h2><dl id="info"></dl>
+</div>
+</aside>
+<script>
+const LANG=localStorage.getItem('tfLang')||(navigator.language.startsWith('ru')?'ru':'en');
+const L=(en,ru)=>LANG=='ru'?ru:en,LOC=LANG=='ru'?'ru-RU':'en-US';
+// The API key is kept in the browser and asked for once
+let asked=false;
+async function api(u,o={}){const send=()=>{const k=localStorage.getItem('tfKey');return fetch(u,{...o,headers:{...o.headers,...(k?{Authorization:'Bearer '+k}:{})}})};
+ let r=await send();if(r.status==401&&!asked){asked=true;const k=prompt(L('API key','Ключ API'));if(k){localStorage.setItem('tfKey',k.trim());asked=false;r=await send()}}return r}
+const $=id=>document.getElementById(id),log=$('log');let msgs=[],ctl=null;
+document.querySelectorAll('[data-en]').forEach(e=>e.textContent=e.dataset[LANG]);
+$('empty').textContent=L('Write a message to start.','Напишите сообщение, чтобы начать.');$('q').placeholder=L('Message','Сообщение');$('q').setAttribute('aria-label',$('q').placeholder);$('state').textContent=L('Connecting…','Подключение…');
+document.documentElement.lang=LANG;$('lang').textContent=LANG=='ru'?'EN':'RU';$('lang').onclick=()=>{localStorage.setItem('tfLang',LANG=='ru'?'en':'ru');location.reload()};
+const f=(x,d=1)=>Number(x).toLocaleString(LOC,{minimumFractionDigits:d,maximumFractionDigits:d});
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+// Only code blocks and inline code are formatted: model text never becomes HTML
+function render(box,text){box.replaceChildren();text.split('```').forEach((p,i,all)=>{if(i%2){const n=p.indexOf('\n'),c=el('pre');c.append(el('code','',n<0?p:p.slice(n+1)));box.append(c)}else (i?p.replace(/^\n+/,''):p).replace(i<all.length-1?/\n+$/:/$^/,'').split(/(`[^`\n]+`)/).forEach(s=>box.append(s.length>2&&s[0]=='`'&&s.endsWith('`')?el('code','',s.slice(1,-1)):s))})}
+function list(id,rows){$(id).replaceChildren(...rows.flatMap(([a,b])=>[el('dt','',a),el('dd','',b)]))}
+function size(){const q=$('q');q.style.height='auto';q.style.height=q.scrollHeight+2+'px'}
+async function ask(text){
+ if(!msgs.length)log.replaceChildren();msgs.push({role:'user',content:text});log.append(el('div','user',text));
+ const bot=el('div','bot'),det=el('details'),th=el('div'),out=el('div','text'),meta=el('div','meta',L('Reading the prompt…','Читаю промпт…'));det.append(el('summary','',L('Reasoning','Рассуждения')),th);det.hidden=true;bot.append(det,out,meta);log.append(bot);log.scrollTop=1e9;
+ const a={role:'assistant',content:'',reasoning_content:''};ctl=new AbortController;$('go').textContent=L('Stop','Остановить');
+ try{
+  const r=await api('/v1/chat/completions',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs,stream:true,temperature:+$('temp').value,reasoning_effort:$('effort').value})});
+  if(!r.ok)throw Error((await r.json()).error.message);
+  const rd=r.body.pipeThrough(new TextDecoderStream).getReader();let buf='',t;
+  for(;;){const{done,value}=await rd.read();if(done)break;buf+=value;const ev=buf.split('\n\n');buf=ev.pop();const low=log.scrollHeight-log.scrollTop-log.clientHeight<60;
+   for(const e of ev){if(!e.startsWith('data: '))continue;const d=e.slice(6);if(d=='[DONE]')continue;const j=JSON.parse(d);if(j.error)throw Error(j.error.message);const x=j.choices[0].delta;
+    if(x.reasoning_content){a.reasoning_content+=x.reasoning_content;det.hidden=false;th.textContent=a.reasoning_content;meta.textContent=L('Thinking…','Думаю…')}
+    if(x.content){a.content+=x.content;render(out,a.content);meta.textContent=''}
+    if(j.timings)t=j.timings}
+   if(low)log.scrollTop=1e9}
+  if(t)meta.textContent=L(`${t.out} tokens, ${f(t.out_tps)} tok/s; prompt ${t.prompt-t.cached} tokens, ${f(t.prompt_tps)} tok/s`,`${t.out} токенов, ${f(t.out_tps)} ток/с; промпт ${t.prompt-t.cached} токенов, ${f(t.prompt_tps)} ток/с`)+(t.cached?L(`, ${t.cached} more from cache`,`, ещё ${t.cached} из памяти`):'');
+ }catch(e){if(e.name=='AbortError')meta.textContent=L('Stopped.','Остановлено.');else{meta.textContent=L('Error: ','Ошибка: ')+e.message;meta.classList.add('bad');msgs.pop();ctl=null;$('go').textContent=L('Send','Отправить');return}}
+ msgs.push(a);ctl=null;$('go').textContent=L('Send','Отправить');$('q').focus()
+}
+$('f').onsubmit=e=>{e.preventDefault();if(ctl)return ctl.abort();const t=$('q').value.trim();if(!t)return;$('q').value='';size();ask(t)};
+$('q').oninput=size;$('q').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!ctl)$('f').requestSubmit()}};
+$('new').onclick=()=>{if(ctl)ctl.abort();msgs=[];log.replaceChildren(el('p','empty',L('Write a message to start.','Напишите сообщение, чтобы начать.')));$('q').focus()};
+const T=L(' tok.',' ток.'),mem=(gb,bw)=>`${f(gb)} ${L('GB','ГБ')}, ${f(bw,0)} ${L('GB/s','ГБ/с')}`;
+async function tick(){
+ try{const m=await(await api('/metrics')).json(),n=m.now,i=m.info,g=m.gpu,busy=m.phase!='idle';
+  const s=m.active>1?L(` · slots: ${m.active}`,` · слотов: ${m.active}`):'';const q=m.queued?` (+${m.queued})`:'';
+  $('state').textContent=(m.phase=='vision'?L('Reading an image…','Читает картинку…'):m.phase=='load'?L('Loading the chat from cache…','Поднимает чат из кэша…'):m.phase=='read'?L(`Reading the prompt: ${m.read} of ${n.prompt-n.cached}`,`Читает промпт: ${m.read} из ${n.prompt-n.cached}`):m.phase=='write'?L('Replying','Отвечает'):L('Idle','Свободен'))+s+q;
+  const p=m.phase=='read'&&n.prompt_s?m.read/n.prompt_s:n.prompt_tps;$('ptps').textContent=p?f(p,0):'–';$('otps').textContent=n.out?f(n.out_tps):'–';
+  list('now',[[L('Prompt','Промпт'),n.prompt+T],[L('From cache','Взято из памяти'),n.cached+T],[L('Output','Ответ'),n.out+T],[L('Tokens per pass','Токенов за проход'),n.steps?f(n.out/n.steps,2):'–'],[L('Draft acceptance','Принято у драфтера'),n.drafted?f(100*n.accepted/n.drafted,0)+' %':'–'],[L('Pass time','Время прохода'),n.steps?f(1e3*n.out_s/n.steps,0)+L(' ms',' мс'):'–'],[L('Of it, draft','Из них драфтер'),n.steps?f(1e3*n.draft_s/n.steps,0)+L(' ms',' мс'):'–']]);
+  list('gpu',[[L('Load','Загрузка'),g.busy+' %'],[L('Core clock','Частота ядра'),f(g.sclk,0)+L(' MHz',' МГц')],[L('Memory clock','Частота памяти'),f(g.mclk,0)+L(' MHz',' МГц')],[L('Temperature','Температура'),f(g.temp,0)+' °C'],[L('Power','Мощность'),f(g.watt,0)+L(' W',' Вт')]]);
+  list('info',[[L('Model','Модель'),i.model],[L('Context','Контекст'),i.ctx+T],[L('Fast memory','Быстрая память'),mem(i.fast_gb,i.fast_gbs)],[L('Slow memory','Медленная память'),mem(i.slow_gb,i.slow_gbs)],[L('Experts in fast memory','Экспертов в быстрой'),f(i.hot,0)+' %'],[L('Total read','Всего прочитано'),m.total_in+T],[L('Total written','Всего написано'),m.total_out+T],[L('Past chats','Прошлые диалоги'),`${m.dialogs}, ${f(m.cache_gb)} ${L('GB','ГБ')}`]]);
+  const v=m.past.map(x=>x.out_tps),top=Math.max(1,...v),w=280/Math.max(v.length,12);$('plot').innerHTML=v.map((x,k)=>`<rect x="${k*w+1}" y="${56-54*x/top}" width="${w-2}" height="${54*x/top}" fill="var(--acc)"><title>${f(x)} ${L('tok/s','ток/с')}</title></rect>`).join('');
+  setTimeout(tick,busy?400:1500)
+ }catch(e){$('state').textContent=L('The server is not responding','Сервер не отвечает');setTimeout(tick,3000)}
+}
+tick();
+</script>
+</body>
+</html>

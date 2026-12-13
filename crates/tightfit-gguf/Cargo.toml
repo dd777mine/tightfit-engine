@@ -1,0 +1,10 @@
+[package]
+name = "tightfit-gguf"
+version = "0.1.0"
+edition = "2021"
+description = "GGUF loader and reference CPU decoders for the supported tensor types"
+
+[dependencies]
+
+[lints]
+workspace = true

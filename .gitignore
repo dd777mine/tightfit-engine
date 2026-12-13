@@ -1,0 +1,12 @@
+target/
+scratch/
+backups/
+*.gguf
+*.safetensors
+__pycache__/
+models/
+api_keys*
+tightfit.conf
+cache*/
+tightfit-engine-*.req
+tightfit-engine-*.ack

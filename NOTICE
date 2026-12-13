@@ -1,0 +1,46 @@
+tightfit-engine — third-party code and credits
+
+llama.cpp / ggml (MIT), Copyright (c) 2023-2026 The ggml authors
+  https://github.com/ggml-org/llama.cpp
+  - crates/tightfit-gguf/src/tables.rs and kernels/hip/tables.h are generated from ggml-common.h.
+  - The block decoders (crates/tightfit-gguf/src/decode.rs, kernels/hip/codec.h) follow the order of
+    operations of ggml's dequantize_row_* functions.
+  - The model graphs follow src/models/qwen4exp.cpp, delta-net-base.cpp, dflash.cpp and dflash2.cpp,
+    which are the reference for this engine.
+
+  MIT License
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+Pillow (MIT-CMU), https://github.com/python-pillow/Pillow
+  The bicubic image resize in crates/tightfit-qwen4/src/vision.rs follows the algorithm of Pillow's
+  resampling, so that images are prepared the same way as in the reference preprocessing.
+
+stb_image v2.34 (public domain or MIT), by Sean Barrett and contributors
+  kernels/vision/stb_image.h
+
+Strata (MIT), Copyright (c) 2026 Niko1221 and the Strata contributors
+  https://github.com/Niko1221/Strata
+GCNStrata (MIT), Copyright (c) 2026 Niko1221 and the Strata contributors
+  https://github.com/0FL01/GCNStrata
+  Consulted for techniques while writing the GPU kernels.
+
+Models are not part of this repository. run/download.sh fetches them from Hugging Face:
+  Qwen4-35B-A3B (Apache-2.0, Qwen team), the GSQ-RCO GGUF build by ISTA-DASLab (Apache-2.0),
+  and the DFlash2 draft model by RadixArk (Apache-2.0).

@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/tightfit-gguf", "crates/tightfit-ref", "crates/tightfit-hip", "crates/tightfit-qwen4"]
+
+[profile.release]
+debug = 1
+
+# Clippy style lints disabled on purpose: kernels and layouts are read by index,
+# and host functions mirror the kernel arguments
+[workspace.lints.clippy]
+chunks_exact_to_as_chunks = "allow"
+too_many_arguments = "allow"
+needless_range_loop = "allow"
+# Channel messages and one-off types in check programs
+large_enum_variant = "allow"
+type_complexity = "allow"
